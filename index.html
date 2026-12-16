@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>발산과 회전 — 벡터장 3D 실험실</title>
+  <meta name="description" content="벡터장의 발산(divergence)과 회전(curl)을 3D 흐름, 탐침 구, 물레방아, 확대경 상자와 고리로 보고 듣는 실험실">
+  <meta name="theme-color" content="#070b1a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b1a'/%3E%3Cg stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M32 32 52 32M32 32 32 12M32 32 12 32M32 32 32 52' stroke='%23ff7a45'/%3E%3Cpath d='M44 18a17 17 0 0 1 3 22' fill='none' stroke='%23b98cff'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='5' fill='%23ffc94d'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script defer src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <!-- 큰 화면: 벡터장 (three.js) -->
+  <canvas id="main" aria-label="벡터장 3D 화면. 끌어서 돌리고, 휠로 확대합니다."></canvas>
+
+  <header class="topbar glass">
+    <div class="brand">
+      <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true"><g stroke-width="5" stroke-linecap="round"><path d="M32 32 52 32M32 32 32 12M32 32 12 32M32 32 32 52" stroke="#ff7a45"/><path d="M44 18a17 17 0 0 1 3 22" fill="none" stroke="#b98cff"/></g><circle cx="32" cy="32" r="5" fill="#ffc94d"/></svg>
+      <div><h1>발산과 회전</h1><p>벡터장 3D 실험실 · divergence &amp; curl</p></div>
+    </div>
+    <nav class="fields" id="fieldChips" aria-label="벡터장 고르기"></nav>
+  </header>
+
+  <div class="tools glass" id="tools">
+    <button class="chip" id="btnTour">▶ 해설 투어</button>
+    <button class="chip" id="btnTheory" aria-pressed="true">∑ 이론</button>
+    <button class="chip" id="btnVoice" aria-pressed="true">🔊 음성</button>
+    <button class="chip" id="btnSet" aria-expanded="false">⚙ 설정</button>
+  </div>
+
+  <div class="settings glass" id="settings" hidden>
+    <h3>보이기</h3>
+    <div class="toggles" id="toggles">
+      <label><input type="checkbox" data-show="arrows" checked><i class="dot cF"></i>화살표</label>
+      <label><input type="checkbox" data-show="flow" checked><i class="dot cF"></i>흐름 입자</label>
+      <label><input type="checkbox" data-show="sphere" checked><i class="dot cD"></i>탐침 구 (플럭스)</label>
+      <label><input type="checkbox" data-show="wheel" checked><i class="dot cC"></i>물레방아</label>
+      <label><input type="checkbox" data-show="curlvec" checked><i class="dot cC"></i>회전 벡터</label>
+      <label><input type="checkbox" data-show="box"><i class="dot"></i>테두리 상자</label>
+    </div>
+    <h3>화살표 층</h3>
+    <div class="seg small" id="layerSeg">
+      <button data-layer="all">공간 전체</button>
+      <button data-layer="mid">가운데 평면 z=0</button>
+    </div>
+    <h3>색칠 기준</h3>
+    <div class="seg small" id="colorSeg">
+      <button data-color="mag">세기 |F|</button>
+      <button data-color="div">발산 ±</button>
+      <button data-color="curl">회전 크기</button>
+    </div>
+    <label class="slider"><span>흐름 빠르기 <b id="spdOut">1.0×</b></span><input type="range" id="spd" min="0" max="3" step="0.05" value="1"></label>
+    <h3>직접 입력 <small>x, y, z 와 sin cos exp sqrt ^ 사용</small></h3>
+    <div class="custom">
+      <label>P <input id="cP" value="-y + 0.2*x" spellcheck="false"></label>
+      <label>Q <input id="cQ" value="x" spellcheck="false"></label>
+      <label>R <input id="cR" value="0.3*sin(x)" spellcheck="false"></label>
+      <button class="chip mini" id="cGo">이 장으로 그리기</button>
+      <p class="msg" id="cMsg"></p>
+    </div>
+    <h3>화질</h3>
+    <div class="seg small" id="qualSeg">
+      <button data-q="1">보통</button>
+      <button data-q="2">높음</button>
+      <button data-q="4k">4K</button>
+    </div>
+    <p class="keys">키보드 — <kbd>1</kbd>~<kbd>0</kbd> 벡터장 · <kbd>Space</kbd> 흐름 멈춤 · <kbd>T</kbd> 이론 · <kbd>G</kbd> 탐침 옮기기 도구 · 끌기 = 돌리기, 휠 = 확대</p>
+  </div>
+
+  <!-- 탐침 -->
+  <section class="probe glass" id="probe" aria-label="탐침">
+    <div class="pr-head"><b>탐침</b><span class="hint">노란 점을 끌거나 슬라이더로 옮기세요</span></div>
+    <div class="pr-grid">
+      <label class="slider"><span>x <b id="pxOut">1.5</b></span><input type="range" id="px" min="-2.6" max="2.6" step="0.05" value="1.5"></label>
+      <label class="slider"><span>y <b id="pyOut">0</b></span><input type="range" id="py" min="-2.6" max="2.6" step="0.05" value="0"></label>
+      <label class="slider"><span>z <b id="pzOut">0</b></span><input type="range" id="pz" min="-2.6" max="2.6" step="0.05" value="0"></label>
+      <label class="slider"><span>구 반지름 r <b id="prOut">0.60</b></span><input type="range" id="pr" min="0.05" max="1.5" step="0.01" value="0.6"></label>
+    </div>
+    <div class="seg small" id="axisSeg" role="group" aria-label="물레방아 축">
+      <span class="lab">물레방아 축</span>
+      <button data-axis="curl" title="회전 벡터 방향에 맞춘다">회전 벡터 방향</button>
+      <button data-axis="x">x</button><button data-axis="y">y</button><button data-axis="z">z</button>
+    </div>
+    <div class="readout">
+      <div><span class="lab">F(p)</span><b id="rF">—</b></div>
+      <div><span class="lab cD">∇·F</span><b id="rDiv">—</b></div>
+      <div><span class="lab cD">Φ / V</span><b id="rFlux">—</b><em id="rFluxNote"></em></div>
+      <div><span class="lab cC">∇×F</span><b id="rCurl">—</b></div>
+      <div><span class="lab cC">물레방아 ω</span><b id="rOmega">—</b><em>½(∇×F)·n̂</em></div>
+    </div>
+  </section>
+
+  <!-- 확대경 (Babylon.js) -->
+  <section class="mag glass" id="mag" aria-label="확대경">
+    <div class="mag-head">
+      <b>확대경</b>
+      <div class="seg tiny" id="magSeg">
+        <button data-mag="cube">발산 상자</button>
+        <button data-mag="loop">회전 고리</button>
+      </div>
+      <label class="slider tiny"><span>크기 h <b id="mhOut">0.40</b></span><input type="range" id="mh" min="0.02" max="1.2" step="0.01" value="0.4"></label>
+    </div>
+    <canvas id="magCanvas" aria-label="탐침 둘레의 작은 상자 또는 고리를 크게 본 3D 화면"></canvas>
+    <div class="mag-read" id="magRead"></div>
+  </section>
+
+  <!-- 이론 (KaTeX) -->
+  <aside class="theory glass" id="theory" aria-label="이론">
+    <div class="th-head"><h2>발산과 회전의 이론</h2><button class="chip mini" id="thClose" aria-label="이론 닫기">✕</button></div>
+    <div class="live" id="live"></div>
+    <div class="th-body" id="thBody"></div>
+  </aside>
+
+  <!-- 해설 자막 -->
+  <div class="caption glass" id="caption" hidden>
+    <div class="cap-top"><b id="capTitle"></b><span id="capDots" class="dots"></span></div>
+    <p id="capText"></p>
+    <div class="cap-btns">
+      <button class="chip mini" id="capPrev">◀ 이전</button>
+      <button class="chip mini" id="capPlay">⏸ 멈춤</button>
+      <button class="chip mini" id="capNext">다음 ▶</button>
+      <label class="auto"><input type="checkbox" id="capAuto" checked> 자동으로 넘기기</label>
+      <button class="chip mini" id="capClose">투어 끝내기</button>
+    </div>
+  </div>
+
+  <div class="intro" id="intro">
+    <div class="intro-card glass">
+      <p class="eyebrow">벡터 미적분 · 벡터장</p>
+      <h2>흐름은 <span class="cD">퍼지고</span>,<br>또 <span class="cC">돈다</span></h2>
+      <p class="lead">공간의 모든 점에 화살표가 붙은 벡터장을 흐름으로 보고, 한 점에서 얼마나 <b class="cD">퍼져 나가는지(발산)</b>, 얼마나 <b class="cC">돌게 하는지(회전)</b>를 탐침 구와 물레방아, 확대경 상자와 고리로 직접 재어 봅니다.</p>
+      <div class="intro-btns">
+        <button class="btn primary" id="startTour">해설 들으며 보기</button>
+        <button class="btn" id="startFree">자유롭게 실험하기</button>
+      </div>
+      <p class="loading" id="loading">3D 엔진을 불러오는 중…</p>
+    </div>
+  </div>
+<script id="gallery-back">(function(){try{
+var emb=window.top!==window,K="fromMathCenter",q=new URLSearchParams(location.search),r=document.referrer||"";
+if(!emb&&(q.has("from")||/math-3d-center/.test(r))){try{sessionStorage.setItem(K,"1")}catch(e){}}
+var on=emb;if(!emb){try{on=sessionStorage.getItem(K)==="1"}catch(e){on=q.has("from")||/math-3d-center/.test(r)}}
+if(!on)return;
+var s=location.pathname.split("/").filter(Boolean)[0]||location.hostname.split(".")[0],a;
+function fs(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function place(){if(!a)return;var f=fs(),host=(f&&f.appendChild&&!/^(CANVAS|VIDEO|IMG)$/.test(f.tagName))?f:document.body;
+if(a.parentNode!==host)host.appendChild(a);a.style.display=(emb&&!f)?"none":"";}
+function add(){if(document.getElementById("galleryBackBtn"))return;a=document.createElement("a");a.id="galleryBackBtn";
+a.href="https://infgrp.github.io/math-3d-center/#"+s;a.textContent="← 복도로 나가기";
+a.style.cssText="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483647;padding:9px 18px;border-radius:999px;font:700 14px 'Noto Sans KR',system-ui,sans-serif;color:#0a0d1c;background:#ffb35c;text-decoration:none;box-shadow:0 6px 22px rgba(0,0,0,.5);opacity:.92";
+a.draggable=false;a.title="끌어서 옮길 수 있어요";a.style.touchAction="none";a.style.userSelect="none";a.style.webkitUserSelect="none";a.style.cursor="pointer";
+var P=null,st=null,mv=false,PK="mc.backPos";try{P=JSON.parse(localStorage.getItem(PK))}catch(e){}
+function put(){if(!P||typeof P.x!=="number")return;var w=a.offsetWidth||170,h=a.offsetHeight||38,W=innerWidth,H=innerHeight;
+a.style.left=Math.min(Math.max(P.x*W,w/2+6),Math.max(w/2+6,W-w/2-6))+"px";a.style.top=Math.min(Math.max(P.y*H,h/2+6),Math.max(h/2+6,H-h/2-6))+"px";a.style.transform="translate(-50%,-50%)";}
+a.addEventListener("pointerdown",function(e){if(e.button)return;var r=a.getBoundingClientRect();st={x:e.clientX,y:e.clientY,cx:r.left+r.width/2,cy:r.top+r.height/2,id:e.pointerId};mv=false});
+a.addEventListener("pointermove",function(e){if(!st||e.pointerId!==st.id)return;var dx=e.clientX-st.x,dy=e.clientY-st.y;if(!mv){if(Math.sqrt(dx*dx+dy*dy)<8)return;mv=true;try{a.setPointerCapture(st.id)}catch(x){}}P={x:(st.cx+dx)/innerWidth,y:(st.cy+dy)/innerHeight};put()});
+function end(){if(!st)return;st=null;if(mv){try{localStorage.setItem(PK,JSON.stringify(P))}catch(x){}setTimeout(function(){mv=false},0)}}
+a.addEventListener("pointerup",end);a.addEventListener("pointercancel",end);
+a.addEventListener("click",function(e){if(mv){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener("resize",put);
+a.addEventListener("click",function(e){var f=fs();
+if(emb){e.preventDefault();try{if(f)(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(x){}
+try{parent.postMessage({type:"gallery-close-lab"},"*")}catch(x){}}
+else if(f){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(x){}}});
+place();put();}
+document.addEventListener("fullscreenchange",place);document.addEventListener("webkitfullscreenchange",place);
+if(document.body)add();else document.addEventListener("DOMContentLoaded",add);
+}catch(e){}})();</script>
+<script id="panel-kit">(function () {
+  // 패널 도구: 휴대폰·태블릿(좁은 화면 또는 터치)에서 패널을 숨겼다 보였다 하고, 작은 패널은 끌어서 옮긴다.
+  // CFG: [{ s: 선택자, n: 이름, d: 1(끌기 가능), c: "숨겼을 때 더할 CSS({{B}} = 이 패널이 꺼진 body)" }]
+  var CFG = /*PK-CFG*/[{"s": "header.topbar", "n": "위쪽 막대"}, {"s": "#caption", "n": "해설 글", "d": 1}, {"s": "#probe", "n": "탐침", "d": 1}, {"s": "#mag", "n": "확대경", "d": 1, "p": "l"}, {"s": "#theory", "n": "이론", "d": 1}, {"b": "#intro, #start, #loading, .loading, #load"}]/*PK-END*/;
+  var BLK = CFG.filter(function (c) { return c.b; }).map(function (c) { return c.b; }).join(",");   // 이것이 보이는 동안(첫 화면·로딩)은 패널 단추를 감춘다
+  CFG = CFG.filter(function (c) { return c.s; });
+  if (!CFG.length || window.__panelKit) return;
+  window.__panelKit = 1;
+  var mq = matchMedia("(max-width: 900px), (pointer: coarse)");
+  var css = "#pk-layer{position:fixed;inset:0;pointer-events:none;z-index:2147483000;font:600 13px system-ui,'Noto Sans KR',sans-serif}" +
+    "#pk-layer .pk-pill{position:fixed;display:flex;gap:2px;padding:2px;border-radius:999px;background:rgba(10,16,30,.82);border:1px solid rgba(255,255,255,.28);box-shadow:0 3px 10px rgba(0,0,0,.35);pointer-events:auto;touch-action:none;transition:opacity .2s}" +
+    "#pk-layer .pk-pill button,#pk-dock button{all:unset;cursor:pointer;color:#fff;min-width:26px;height:24px;line-height:24px;text-align:center;border-radius:999px;font-size:14px}" +
+    "#pk-layer .pk-pill button:active{background:rgba(255,255,255,.2)}" +
+    "#pk-layer .pk-pill .pk-grip{cursor:grab;letter-spacing:-1px}" +
+    "#pk-dock{position:fixed;right:0;top:46%;pointer-events:auto;touch-action:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}" +
+    "#pk-dock .pk-tab{background:rgba(10,16,30,.85);border:1px solid rgba(255,255,255,.3);border-right:0;border-radius:12px 0 0 12px;padding:7px 8px 7px 10px;height:auto;line-height:1.2;writing-mode:vertical-rl;font-size:13px;box-shadow:0 3px 12px rgba(0,0,0,.4)}" +
+    "#pk-dock .pk-tab b{display:inline-block;margin-top:4px;background:#ffb35c;color:#0a0d1c;border-radius:9px;padding:2px 0;writing-mode:horizontal-tb;font-size:11px;min-width:17px}" +
+    "#pk-menu{display:none;flex-direction:column;gap:4px;margin-right:6px;padding:8px;border-radius:14px;background:rgba(10,16,30,.92);border:1px solid rgba(255,255,255,.3);box-shadow:0 6px 22px rgba(0,0,0,.5);max-height:70vh;overflow:auto}" +
+    "#pk-menu.on{display:flex}" +
+    "#pk-menu button{display:block;text-align:left;padding:0 12px;height:34px;line-height:34px;white-space:nowrap;background:rgba(255,255,255,.07);border-radius:9px}" +
+    "#pk-menu button.off{color:rgba(255,255,255,.55);text-decoration:line-through}" +
+    "#pk-menu button.all{background:#ffb35c;color:#0a0d1c;text-align:center;font-weight:700}" +
+    "[data-pk-off]{display:none!important}";
+  var st = document.createElement("style"); st.id = "pk-style";
+  CFG.forEach(function (c, i) { if (c.c) css += c.c.split("{{B}}").join("body.pk-off-" + i); });
+  st.textContent = css;
+  var H = CFG.map(function (c, i) { return { c: c, i: i, off: false, el: null, pill: null }; });
+  var layer, dock, menu, tab, on = false, drag = null, raf = 0;
+  function el(h) { var e = document.querySelector(h.c.s); h.el = e; return e; }
+  function visible(e) {
+    if (!e || !e.isConnected) return null;
+    var r = e.getBoundingClientRect();
+    if (r.width < 40 || r.height < 20 || r.bottom < 4 || r.right < 4 || r.top > innerHeight - 4 || r.left > innerWidth - 4) return null;
+    var s = getComputedStyle(e); if (s.visibility === "hidden" || +s.opacity < 0.05) return null;
+    return r;
+  }
+  function kick() { try { dispatchEvent(new Event("resize")); } catch (x) { /* 무시 */ } }
+  function setOff(h, v) {
+    h.off = v; var e = el(h);
+    if (e) { if (v) e.setAttribute("data-pk-off", ""); else e.removeAttribute("data-pk-off"); }
+    document.body.classList.toggle("pk-off-" + h.i, v);
+    draw(); setTimeout(kick, 30);
+  }
+  function mkPill(h) {
+    var p = document.createElement("div"); p.className = "pk-pill";
+    if (h.c.d) { var g = document.createElement("button"); g.className = "pk-grip"; g.textContent = "⠿"; g.title = h.c.n + " 옮기기 (두 번 누르면 제자리)"; g.setAttribute("aria-label", g.title); p.appendChild(g);
+      g.addEventListener("pointerdown", function (ev) { startDrag(h, ev); });
+      g.addEventListener("dblclick", function () { resetPos(h); }); }
+    var x = document.createElement("button"); x.textContent = "✕"; x.title = h.c.n + " 숨기기"; x.setAttribute("aria-label", x.title);
+    x.addEventListener("click", function (ev) { ev.stopPropagation(); setOff(h, true); });
+    p.appendChild(x); layer.appendChild(p); h.pill = p;
+  }
+  function startDrag(h, ev) {
+    var e = el(h); if (!e) return; ev.preventDefault();
+    var r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (!h.saved) h.saved = ["left", "top", "right", "bottom", "width", "margin"].map(function (k) { return [k, e.style.getPropertyValue(k), e.style.getPropertyPriority(k)]; });
+    var L = parseFloat(s.left), T = parseFloat(s.top);
+    if (!isFinite(L)) L = r.left; if (!isFinite(T)) T = r.top;
+    e.style.setProperty("width", r.width + "px", "important");
+    e.style.setProperty("right", "auto", "important"); e.style.setProperty("bottom", "auto", "important");
+    e.style.setProperty("left", L + "px", "important"); e.style.setProperty("top", T + "px", "important");
+    var r2 = e.getBoundingClientRect(); L += r.left - r2.left; T += r.top - r2.top;   // 너비를 고정하며 생긴 어긋남 보정
+    e.style.setProperty("left", L + "px", "important"); e.style.setProperty("top", T + "px", "important");
+    drag = { h: h, e: e, id: ev.pointerId, x: ev.clientX, y: ev.clientY, L: L, T: T, r: r };
+    try { ev.target.setPointerCapture(ev.pointerId); } catch (x) { /* 무시 */ }
+  }
+  function moveDrag(ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y, r = drag.r, m = 44;
+    dx = Math.min(Math.max(dx, m - r.right), innerWidth - m - r.left);   // 적어도 m px 은 화면 안에 남긴다
+    dy = Math.min(Math.max(dy, 6 - r.top), innerHeight - m - r.top);
+    drag.e.style.setProperty("left", drag.L + dx + "px", "important");
+    drag.e.style.setProperty("top", drag.T + dy + "px", "important");
+    draw();
+  }
+  function endDrag(ev) { if (drag && ev.pointerId === drag.id) { drag = null; kick(); } }
+  function resetPos(h) {
+    var e = el(h); if (!e || !h.saved) return;
+    h.saved.forEach(function (a) { if (a[1]) e.style.setProperty(a[0], a[1], a[2]); else e.style.removeProperty(a[0]); });
+    h.saved = null; draw();
+  }
+  function draw() {
+    if (!on) return;
+    var blocked = false;
+    if (BLK) { var bl = document.querySelectorAll(BLK); for (var k = 0; k < bl.length; k++) if (visible(bl[k])) blocked = true; }
+    layer.style.display = blocked ? "none" : "";
+    if (blocked) return;
+    var hid = 0;
+    H.forEach(function (h) {
+      var e = el(h);
+      if (h.off && e) { hid++; if (!e.hasAttribute("data-pk-off")) e.setAttribute("data-pk-off", ""); }
+      var r = h.off ? null : visible(e);
+      if (!h.pill) mkPill(h);
+      if (!r) { h.pill.style.display = "none"; return; }
+      h.pill.style.display = "flex";
+      // 오른쪽 위 모서리에 걸쳐 둔다 (제목을 가리지 않게). p:"l" 이면 왼쪽 위 (오른쪽 위에 원래 닫기 단추가 있을 때)
+      var w = h.pill.offsetWidth || 56, x = h.c.p === "l" ? r.left + 10 : r.right - w - 10, y = r.top - 13;
+      if (y < 2) {   // 화면 맨 위에 붙은 패널: 오른쪽 옆에 자리가 있으면 옆에, 없으면 안쪽 위에
+        if (h.c.p !== "l" && r.right + w + 6 < innerWidth - 40) { x = r.right + 4; y = Math.max(2, r.top + (r.height - 24) / 2); }
+        else y = Math.max(2, r.top + 2);
+      }
+      x = Math.min(Math.max(2, x), innerWidth - w - 2);
+      h.pill.style.left = x + "px"; h.pill.style.top = y + "px";
+    });
+    tab.innerHTML = "패널" + (hid ? "<b>" + hid + "</b>" : "");
+    if (menu.classList.contains("on")) fillMenu();
+  }
+  function fillMenu() {
+    menu.innerHTML = "";
+    var anyOn = H.some(function (h) { return !h.off; });
+    var all = document.createElement("button"); all.className = "all"; all.textContent = anyOn ? "모두 숨기기" : "모두 보이기";
+    all.onclick = function () { H.forEach(function (h) { setOff(h, anyOn); }); };
+    menu.appendChild(all);
+    H.forEach(function (h) {
+      if (!el(h)) return;   // 이 화면에 없는 패널은 메뉴에도 넣지 않는다
+      var b = document.createElement("button"); b.textContent = (h.off ? "○ " : "● ") + h.c.n; if (h.off) b.className = "off";
+      b.onclick = function () { setOff(h, !h.off); };
+      menu.appendChild(b);
+      if (h.saved) { var r = document.createElement("button"); r.textContent = "↺ " + h.c.n + " 제자리"; r.onclick = function () { resetPos(h); fillMenu(); }; menu.appendChild(r); }
+    });
+  }
+  function loop() { raf = 0; if (!on) return; draw(); raf = setTimeout(loop, 160); }
+  function start() {
+    if (on) return; on = true;
+    if (!layer) {
+      document.head.appendChild(st);
+      layer = document.createElement("div"); layer.id = "pk-layer";
+      dock = document.createElement("div"); dock.id = "pk-dock";
+      menu = document.createElement("div"); menu.id = "pk-menu";
+      tab = document.createElement("button"); tab.className = "pk-tab"; tab.title = "패널 숨기기·보이기";
+      tab.onclick = function () { menu.classList.toggle("on"); fillMenu(); };
+      dock.appendChild(tab); dock.appendChild(menu); layer.appendChild(dock);
+      addEventListener("pointermove", moveDrag); addEventListener("pointerup", endDrag); addEventListener("pointercancel", endDrag);
+      addEventListener("resize", function () { if (on) draw(); });
+      document.addEventListener("pointerdown", function (ev) { if (menu.classList.contains("on") && !dock.contains(ev.target)) menu.classList.remove("on"); }, true);
+    }
+    (document.body || document.documentElement).appendChild(layer);
+    loop();
+  }
+  function stop() {
+    if (!on) return; on = false;
+    H.forEach(function (h) { if (h.off) setOff(h, false); resetPos(h); });
+    if (layer) layer.remove();
+  }
+  function sync() { if (mq.matches) start(); else stop(); }
+  if (mq.addEventListener) mq.addEventListener("change", sync); else mq.addListener(sync);
+  if (document.body) sync(); else document.addEventListener("DOMContentLoaded", sync);
+})();</script>
+</body>
+</html>
