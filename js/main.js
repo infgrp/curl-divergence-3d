@@ -11,7 +11,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FIELDS, FIELD_ORDER, makeCustom, divAt, curlAt, sphereFlux, fmt, numDiv, numCurl } from './fields.js';
 import { Theory } from './theory.js';
 import { Magnifier } from './magnifier.js';
-import { Tour } from './tour.js';
+import { Tour, SCENES } from './tour.js';
+import { Why } from './why.js';
+import { WHY_SCENES, BOARD, WHY_CHAPTERS } from './whytour.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -27,6 +29,7 @@ const S = {
   q: Q.get('q') || (coarse ? '2' : '4k'),
   Fref: 1, Dref: 1, Cref: 1, wheelAngle: 0,
 };
+let whyMode = false;   // 왜 그럴까 모드
 const app = { voiceOn: Q.get('mute') !== '1', S };
 
 // ───────── 렌더러·장면 ─────────
@@ -63,10 +66,18 @@ function resize() {
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false);
   composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight);
   labelR.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; viewShift();
   mag && mag.setQuality(pr);
 }
 
+// 칠판·자막이 가리는 쪽을 피해 화면 가운데를 옮긴다 (왜 그럴까 모드)
+function viewShift() {
+  const W = innerWidth, H = innerHeight, on = whyMode;
+  if (on && W > 900) camera.setViewOffset(W, H, Math.min(250, W * 0.16), -Math.min(90, H * 0.1), W, H);
+  else if (on) camera.setViewOffset(W, H, 0, -H * 0.03, W, H);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
 // 하늘: 짙은 남색 그라데이션 + 별
 {
   const g = new THREE.SphereGeometry(200, 48, 24);
@@ -135,7 +146,7 @@ const G = 7, SP = (2 * B) / (G - 1);
 const gridPts = [];
 for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) for (let k = 0; k < G; k++) gridPts.push(new THREE.Vector3(-B + i * SP, -B + j * SP, -B + k * SP));
 const arrowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.15, emissive: 0x111827 });
-const arrows = new THREE.InstancedMesh(arrowGeometry(0.04, 0.12, 0.3, 16), arrowMat, gridPts.length);
+const arrows = new THREE.InstancedMesh(arrowGeometry(0.02, 0.06, 0.3, 16), arrowMat, gridPts.length);
 arrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 scene.add(arrows);
 
@@ -290,6 +301,8 @@ const wheel = new THREE.Group(), spinner = new THREE.Group(); wheel.add(spinner)
 const curlMesh = new THREE.Mesh(arrowGeometry(0.05, 0.14, 0.28, 16), new THREE.MeshStandardMaterial({ color: 0xc9a2ff, emissive: 0x5a2fa0, roughness: 0.3 }));
 probe.add(curlMesh);
 const curlLbl = (() => { const d = document.createElement('div'); d.className = 'lbl'; d.style.color = '#d7b8ff'; d.textContent = '∇×F'; const o = new CSS2DObject(d); probe.add(o); return o; })();
+// 탐침 구가 무엇인지 화면 안에서 바로 알려 주는 이름표
+const sphereLbl = (() => { const d = document.createElement('div'); d.className = 'lbl tag'; const o = new CSS2DObject(d); sphereG.add(o); return o; })();
 const probeLbl = (() => { const d = document.createElement('div'); d.className = 'lbl big'; d.style.color = '#ffd98a'; d.textContent = 'p'; const o = new CSS2DObject(d); o.position.set(0, 0, 0.22); probe.add(o); return o; })();
 
 const tc = new TransformControls(camera, canvas);
@@ -347,6 +360,8 @@ function updateProbe() {
   }
   curlLbl.visible = curlMesh.visible;
   Object.assign(probeState, { F, div, curl, flux, fluxV: flux / V, omega, n, V });
+  sphereLbl.position.set(0, 0, 1.18);
+  sphereLbl.element.innerHTML = `<b>탐침 구</b> · 겉면으로 <span style="color:#ff9a6a">나가는 양</span> − <span style="color:#6fbfff">들어오는 양</span><br>÷ 부피 = ${fmt(flux / V)} ≈ ∇·F = ${fmt(div)}`;
   // 수치 표시
   const vec = (a) => `(${a.map((v) => fmt(v)).join(', ')})`;
   $('rF').textContent = vec(F);
@@ -419,10 +434,10 @@ $('thClose').onclick = () => setTheory(false);
 $('btnVoice').onclick = () => { app.voiceOn = !app.voiceOn; $('btnVoice').setAttribute('aria-pressed', String(app.voiceOn)); $('btnVoice').textContent = app.voiceOn ? '🔊 음성' : '🔇 음성'; tour && tour.setVoice(app.voiceOn); };
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
-  if (/^[0-9]$/.test(e.key)) { const i = (+e.key + 9) % 10; if (FIELD_ORDER[i] && FIELD_ORDER[i] !== 'custom') setField(FIELD_ORDER[i]); }
+  if (/^[0-9]$/.test(e.key) && !whyMode) { const i = (+e.key + 9) % 10; if (FIELD_ORDER[i] && FIELD_ORDER[i] !== 'custom') setField(FIELD_ORDER[i]); }
   else if (e.key === ' ') { S.paused = !S.paused; e.preventDefault(); }
   else if (e.key === 't' || e.key === 'T') $('btnTheory').click();
-  else if (e.key === 'g' || e.key === 'G') { tcHelper.visible = !tcHelper.visible; tc.enabled = tcHelper.visible; }
+  else if ((e.key === 'g' || e.key === 'G') && !whyMode) { tcHelper.visible = !tcHelper.visible; tc.enabled = tcHelper.visible; }
 });
 
 // ───────── 카메라 이동 (투어) ─────────
@@ -463,14 +478,65 @@ resize(); addEventListener('resize', resize);
 setField(Q.get('field') && (FIELDS[Q.get('field')]) ? Q.get('field') : 'source');
 syncProbeUI(); applyShow();
 
-fetch('js/narration.json').then((r) => r.json()).then((steps) => {
-  tour = new Tour(app, steps);
-  $('btnTour').onclick = () => { $('intro').classList.add('gone'); tour.on ? tour.stop() : tour.start(0); };
-  $('startTour').disabled = false;
-  if (Q.has('step')) { $('intro').classList.add('gone'); tour.start(+Q.get('step')); }
+// ───────── "왜 그럴까" 모드: 일차 장으로 ∇·F, ∇×F 를 유도한다 ─────────
+const why = new Why({ scene, arrowGeometry, setArrow });
+const boardBody = $('boardBody'), boardEls = {};
+for (const id in BOARD) {
+  const d = document.createElement('div'); d.className = 'bline'; d.dataset.id = id;
+  if (BOARD[id].h) { const h = document.createElement('h4'); h.textContent = BOARD[id].h; d.appendChild(h); }
+  const m = document.createElement('div'); m.className = 'bmath';
+  try { katex.render(BOARD[id].tex, m, { displayMode: true, throwOnError: false, strict: false }); } catch (err) { m.textContent = BOARD[id].tex; }
+  d.appendChild(m); boardBody.appendChild(d); boardEls[id] = d;
+}
+function showBoard(ids, hl) {
+  for (const id in boardEls) { const on = ids.includes(id); boardEls[id].hidden = !on; boardEls[id].classList.toggle('hl', on && hl.includes(id)); }
+  const last = boardEls[hl[hl.length - 1]];
+  if (last) setTimeout(() => { const r = last.getBoundingClientRect(), b = boardBody.getBoundingClientRect(); if (r.bottom > b.bottom || r.top < b.top) boardBody.scrollTop += r.top - b.top - 8; }, 60);
+}
+function enterWhy() {
+  whyMode = true; document.body.classList.add('why'); why.g.visible = true;
+  arrows.visible = flow.visible = heads.visible = false; probe.visible = fluxArrows.visible = deco.visible = boxWire.visible = false;
+  tcHelper.visible = false; tc.enabled = false;
+  $('board').hidden = false; $('whyNav').hidden = false; $('fieldChips').hidden = true;
+  viewShift();
+}
+function exitWhy() {
+  whyMode = false; document.body.classList.remove('why'); why.g.visible = false;
+  probe.visible = deco.visible = true; tcHelper.visible = true; tc.enabled = true; applyShow();
+  $('board').hidden = true; $('whyNav').hidden = true; $('fieldChips').hidden = false;
+  flyTo([8.2, -9.6, 6.4], [0, 0, 0]); magDirty = true; viewShift();
+}
+function applyWhy(sc, partial) {
+  why.apply(sc, partial);
+  if (sc.b) showBoard(sc.b, sc.hl || []);
+  if (sc.cam) {   // 세로로 좁은 화면(휴대폰)에서는 뒤로 물러나 전체가 들어오게
+    const t = sc.cam.t || [0, 0, 0], f = Math.min(2.4, Math.max(1, 0.95 / camera.aspect));
+    flyTo(sc.cam.p.map((v, i) => t[i] + (v - t[i]) * f), t, sc.cam.ms);
+  }
+}
+$('whyNav').innerHTML = WHY_CHAPTERS.map((c) => `<button class="fchip" data-k="${c.k}">${c.n}</button>`).join('') + '<button class="fchip back" id="whyBack">↩ 실험실로</button>';
+$('whyNav').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !tour) return;
+  if (b.id === 'whyBack') { tour.stop(); return; }
+  if (tour.on && tour.prog === progs.why) tour.go(+b.dataset.k); else tour.start(progs.why, +b.dataset.k);
 });
-$('startTour').disabled = true;
-$('startTour').onclick = () => { $('intro').classList.add('gone'); tour && tour.start(0); };
+
+const progs = {};
+Promise.all(['js/narration.json', 'js/why_narration.json'].map((u) => fetch(u).then((r) => r.json()))).then(([labSteps, whySteps]) => {
+  tour = new Tour(app);
+  progs.lab = { name: 'lab', steps: labSteps, scenes: SCENES, audio: 'step', apply: (sc, p) => app.applyScene(sc, p) };
+  progs.why = { name: 'why', steps: whySteps, scenes: WHY_SCENES, audio: 'why', apply: applyWhy, enter: enterWhy, exit: exitWhy };
+  const run = (name, k = 0) => { $('intro').classList.add('gone'); tour.start(progs[name], k); };
+  $('btnTour').onclick = () => { $('intro').classList.add('gone'); if (tour.on && tour.prog === progs.lab) tour.stop(); else run('lab'); };
+  $('btnWhy').onclick = () => { $('intro').classList.add('gone'); if (tour.on && tour.prog === progs.why) tour.stop(); else run('why'); };
+  $('startTour').onclick = () => run('lab');
+  $('startWhyDiv').onclick = () => run('why', 0);
+  $('startWhyCurl').onclick = () => run('why', 7);
+  for (const id of ['startTour', 'startWhyDiv', 'startWhyCurl']) $(id).disabled = false;
+  if (Q.has('step')) run('lab', +Q.get('step'));
+  else if (Q.has('why')) run('why', +Q.get('why') || 0);
+});
+for (const id of ['startTour', 'startWhyDiv', 'startWhyCurl']) $(id).disabled = true;
 $('startFree').onclick = () => $('intro').classList.add('gone');
 if (Q.has('nointro')) $('intro').classList.add('gone');
 $('loading').textContent = '준비되었습니다.';
@@ -494,7 +560,8 @@ function frame(now) {
   }
   controls.update();
   if (dirtyProbe) { dirtyProbe = false; updateProbe(); }
-  if (!S.paused && S.show.flow) { stepFlow(dt); writeFlow(); }
+  if (!S.paused && S.show.flow && !whyMode) { stepFlow(dt); writeFlow(); }
+  why.tick(dt, S.paused || !!(tour && tour.on && tour.paused));
   if (!S.paused) {
     S.wheelAngle += probeState.omega * dt * (0.9 / S.Fref) * S.speed * 1.6;
     spinner.rotation.y = S.wheelAngle;
@@ -503,8 +570,8 @@ function frame(now) {
   composer.render();
   if (tcHelper.visible) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(overlay, camera); renderer.autoClear = true; }
   labelR.render(scene, camera);
-  if (mag && magDirty && now - magT > 90) { magT = now; magDirty = false; mag.update({ f: S.f, p: [S.probe.x, S.probe.y, S.probe.z], h: S.h, mode: S.mag, n: probeState.n, div: probeState.div, curl: probeState.curl }); }
+  if (mag && !whyMode && magDirty && now - magT > 90) { magT = now; magDirty = false; mag.update({ f: S.f, p: [S.probe.x, S.probe.y, S.probe.z], h: S.h, mode: S.mag, n: probeState.n, div: probeState.div, curl: probeState.curl }); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__cd = { S, app, camera, controls, setField, flyTo, probeState };
+window.__cd = { S, app, camera, controls, setField, flyTo, probeState, why, get tour() { return tour; }, progs };

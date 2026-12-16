@@ -33,10 +33,12 @@
       <div><h1>발산과 회전</h1><p>벡터장 3D 실험실 · divergence &amp; curl</p></div>
     </div>
     <nav class="fields" id="fieldChips" aria-label="벡터장 고르기"></nav>
+    <nav class="fields whynav" id="whyNav" aria-label="왜 그럴까 장 고르기" hidden></nav>
   </header>
 
   <div class="tools glass" id="tools">
-    <button class="chip" id="btnTour">▶ 해설 투어</button>
+    <button class="chip why-btn" id="btnWhy" data-prog="why">❓ 왜 그럴까</button>
+    <button class="chip" id="btnTour" data-prog="lab">▶ 해설 투어</button>
     <button class="chip" id="btnTheory" aria-pressed="true">∑ 이론</button>
     <button class="chip" id="btnVoice" aria-pressed="true">🔊 음성</button>
     <button class="chip" id="btnSet" aria-expanded="false">⚙ 설정</button>
@@ -125,6 +127,12 @@
     <div class="th-body" id="thBody"></div>
   </aside>
 
+  <!-- 왜 그럴까: 유도 칠판 (KaTeX) -->
+  <aside class="board glass" id="board" aria-label="유도 칠판" hidden>
+    <div class="bd-head"><h2>칠판 · 왜 그럴까</h2><span>작은 상자와 고리로 식을 만든다</span></div>
+    <div class="bd-body" id="boardBody"></div>
+  </aside>
+
   <!-- 해설 자막 -->
   <div class="caption glass" id="caption" hidden>
     <div class="cap-top"><b id="capTitle"></b><span id="capDots" class="dots"></span></div>
@@ -146,6 +154,11 @@
       <div class="intro-btns">
         <button class="btn primary" id="startTour">해설 들으며 보기</button>
         <button class="btn" id="startFree">자유롭게 실험하기</button>
+      </div>
+      <p class="why-q">식은 왜 그렇게 생겼을까?</p>
+      <div class="intro-btns">
+        <button class="btn whyb" id="startWhyDiv">왜 <span class="cD">∇·F</span> 가 발산일까</button>
+        <button class="btn whyb" id="startWhyCurl">왜 <span class="cC">∇×F</span> 가 회전일까</button>
       </div>
       <p class="loading" id="loading">3D 엔진을 불러오는 중…</p>
     </div>
@@ -183,7 +196,7 @@ if(document.body)add();else document.addEventListener("DOMContentLoaded",add);
 <script id="panel-kit">(function () {
   // 패널 도구: 휴대폰·태블릿(좁은 화면 또는 터치)에서 패널을 숨겼다 보였다 하고, 작은 패널은 끌어서 옮긴다.
   // CFG: [{ s: 선택자, n: 이름, d: 1(끌기 가능), c: "숨겼을 때 더할 CSS({{B}} = 이 패널이 꺼진 body)" }]
-  var CFG = /*PK-CFG*/[{"s": "header.topbar", "n": "위쪽 막대"}, {"s": "#caption", "n": "해설 글", "d": 1}, {"s": "#probe", "n": "탐침", "d": 1}, {"s": "#mag", "n": "확대경", "d": 1, "p": "l"}, {"s": "#theory", "n": "이론", "d": 1}, {"b": "#intro, #start, #loading, .loading, #load"}]/*PK-END*/;
+  var CFG = /*PK-CFG*/[{"s": "header.topbar", "n": "위쪽 막대"}, {"s": "#caption", "n": "해설 글", "d": 1}, {"s": "#probe", "n": "탐침", "d": 1}, {"s": "#mag", "n": "확대경", "d": 1, "p": "l"}, {"s": "#theory", "n": "이론", "d": 1}, {"s": "#board", "n": "칠판", "d": 1}, {"b": "#intro, #start, #loading, .loading, #load"}]/*PK-END*/;
   var BLK = CFG.filter(function (c) { return c.b; }).map(function (c) { return c.b; }).join(",");   // 이것이 보이는 동안(첫 화면·로딩)은 패널 단추를 감춘다
   CFG = CFG.filter(function (c) { return c.s; });
   if (!CFG.length || window.__panelKit) return;

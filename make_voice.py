@@ -3,9 +3,9 @@
 사용법:  py -3.12 make_voice.py            (바뀐 대본만 다시 만든다)
          py -3.12 make_voice.py --all      (전부 다시 만든다)
 
-대본은 js/narration.json 의 text 이다 (화면 자막과 같은 글). 한 항목 = 한 단계.
+대본은 js/narration.json(해설 투어 → stepNN.mp3)과 js/why_narration.json(왜 그럴까 → whyNN.mp3)의 text 이다. 한 항목 = 한 단계.
 환경변수 AZURE_SUBSCRIPTION_KEY, AZURE_SERVICE_REGION 이 필요하다. 키는 만들 때만 쓰고 페이지·저장소에는 들어가지 않는다.
-결과: audio/step00.mp3 …, audio/manifest.json (대본 해시 → 바뀐 것만 다시 만들기)
+결과: audio/step00.mp3 …, audio/why00.mp3 …, audio/manifest.json (대본 해시 → 바뀐 것만 다시 만들기)
 """
 import hashlib
 import json
@@ -41,31 +41,35 @@ def tts(text: str, out: Path) -> None:
             time.sleep(wait)
 
 
+PROGRAMS = [("narration.json", "step"), ("why_narration.json", "why")]   # 해설 투어, 왜 그럴까
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     here = Path(__file__).resolve().parent
-    steps = json.loads((here / "js" / "narration.json").read_text(encoding="utf-8"))
     adir = here / "audio"
     adir.mkdir(exist_ok=True)
     mf = adir / "manifest.json"
     old = json.loads(mf.read_text(encoding="utf-8")) if mf.exists() else {}
     new = {}
     force = "--all" in sys.argv
-    for i, st in enumerate(steps):
-        name = f"step{i:02d}.mp3"
-        h = hashlib.sha1(f"{VOICE}|{RATE}|{st['text']}".encode("utf-8")).hexdigest()
-        new[name] = h
-        out = adir / name
-        if not force and old.get(name) == h and out.exists():
-            print(f"{name} 그대로")
-            continue
-        print(f"{name} 만드는 중… ({st['title']})")
-        tts(st["text"], out)
-    for p in adir.glob("step*.mp3"):
-        if p.name not in new:
-            p.unlink()
+    for fname, prefix in PROGRAMS:
+        steps = json.loads((here / "js" / fname).read_text(encoding="utf-8"))
+        for i, st in enumerate(steps):
+            name = f"{prefix}{i:02d}.mp3"
+            h = hashlib.sha1(f"{VOICE}|{RATE}|{st['text']}".encode("utf-8")).hexdigest()
+            new[name] = h
+            out = adir / name
+            if not force and old.get(name) == h and out.exists():
+                print(f"{name} 그대로")
+                continue
+            print(f"{name} 만드는 중… ({st['title']})")
+            tts(st["text"], out)
+        for p in adir.glob(f"{prefix}[0-9]*.mp3"):
+            if p.name not in new:
+                p.unlink()
+        print(fname, "끝:", len(steps), "개")
     mf.write_text(json.dumps(new, ensure_ascii=False, indent=1), encoding="utf-8")
-    print("끝:", len(steps), "개")
 
 
 if __name__ == "__main__":

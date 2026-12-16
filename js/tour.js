@@ -24,36 +24,46 @@ export const SCENES = [
   { field: 'spiral', layer: 'all', color: 'mag', show: { arrows: 1, flow: 1, sphere: 1, wheel: 1, curlvec: 1 }, probe: [1, 0, 0], r: 0.55, axis: 'curl', mag: 'cube', theory: 'sec-phys', cam: WIDE },
 ];
 
+// 프로그램 = { name, steps(자막), scenes, audio('step'|'why'), apply(sc, partial), enter(), exit() }
 export class Tour {
-  constructor(app, steps) {
-    this.app = app; this.steps = steps; this.i = -1; this.on = false; this.paused = false;
+  constructor(app) {
+    this.app = app; this.prog = null; this.steps = []; this.i = -1; this.on = false; this.paused = false;
     this.audio = new Audio(); this.audio.preload = 'auto';
     this.timer = 0; this.fired = new Set(); this.fakeStart = 0; this.fakeDur = 0;
     this.audio.addEventListener('ended', () => this.ended());
     this.audio.addEventListener('error', () => { if (this.on) this.fake(); });
     const $ = (id) => document.getElementById(id);
     this.el = { box: $('caption'), title: $('capTitle'), text: $('capText'), dots: $('capDots'), play: $('capPlay'), auto: $('capAuto') };
-    this.el.dots.innerHTML = steps.map((s, k) => `<i data-k="${k}" title="${k + 1}. ${s.title}"></i>`).join('');
     this.el.dots.addEventListener('click', (e) => { const k = e.target.dataset.k; if (k != null) this.go(+k); });
     $('capPrev').onclick = () => this.go(Math.max(0, this.i - 1));
-    $('capNext').onclick = () => this.go(Math.min(steps.length - 1, this.i + 1));
+    $('capNext').onclick = () => this.go(Math.min(this.steps.length - 1, this.i + 1));
     $('capPlay').onclick = () => this.togglePause();
     $('capClose').onclick = () => this.stop();
   }
-  start(k = 0) { this.on = true; document.body.classList.add('touring'); this.el.box.hidden = false; document.getElementById('btnTour').classList.add('on'); this.go(k); }
-  stop() {
+  start(prog, k = 0) {
+    if (this.prog && this.prog !== prog && this.prog.exit) this.prog.exit();
+    if (this.prog !== prog && prog.enter) prog.enter();
+    this.prog = prog; this.steps = prog.steps;
+    this.el.dots.innerHTML = this.steps.map((s, j) => `<i data-k="${j}" title="${j + 1}. ${s.title}"></i>`).join('');
+    this.on = true; document.body.classList.add('touring'); this.el.box.hidden = false;
+    document.querySelectorAll('[data-prog]').forEach((b) => b.classList.toggle('on', b.dataset.prog === prog.name));
+    this.go(k);
+  }
+  stop(keep = false) {
     this.on = false; document.body.classList.remove('touring'); this.audio.pause(); clearTimeout(this.timer); this.el.box.hidden = true;
-    document.getElementById('btnTour').classList.remove('on');
+    document.querySelectorAll('[data-prog]').forEach((b) => b.classList.remove('on'));
+    if (!keep && this.prog && this.prog.exit) this.prog.exit();
+    if (!keep) this.prog = null;
   }
   go(k) {
     clearTimeout(this.timer); this.i = k; this.fired.clear(); this.paused = false; this.el.play.textContent = '⏸ 멈춤';
-    const st = this.steps[k], sc = SCENES[k] || {};
+    const st = this.steps[k], sc = this.prog.scenes[k] || {};
     this.el.title.textContent = `${k + 1}. ${st.title}`; this.el.text.textContent = st.text;
     [...this.el.dots.children].forEach((d, j) => { d.className = j === k ? 'on' : j < k ? 'done' : ''; });
-    this.app.applyScene(sc);
+    this.prog.apply(sc, false, k);
     this.audio.pause(); this.useFake = false;
     if (this.app.voiceOn) {
-      this.audio.src = `audio/step${String(k).padStart(2, '0')}.mp3`;
+      this.audio.src = `audio/${this.prog.audio}${String(k).padStart(2, '0')}.mp3`;
       this.audio.currentTime = 0;
       this.audio.play().catch(() => this.fake());
     } else this.fake();
@@ -67,8 +77,8 @@ export class Tour {
   }
   tick() {
     if (!this.on || this.paused) return;
-    const u = this.progress(), sc = SCENES[this.i] || {};
-    (sc.at || []).forEach((a, j) => { if (u >= a.u && !this.fired.has(j)) { this.fired.add(j); this.app.applyScene(a.set, true); } });
+    const u = this.progress(), sc = this.prog.scenes[this.i] || {};
+    (sc.at || []).forEach((a, j) => { if (u >= a.u && !this.fired.has(j)) { this.fired.add(j); this.prog.apply(a.set, true, this.i); } });
     if (this.useFake && u >= 1) { this.useFake = false; this.ended(); }
   }
   ended() {
