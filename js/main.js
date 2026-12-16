@@ -24,7 +24,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = {
   key: 'source', f: FIELDS.source, custom: null,
   probe: new THREE.Vector3(1.5, 0, 0), r: 0.6, axis: 'curl', h: 0.4, mag: 'cube',
-  show: { arrows: true, flow: true, sphere: true, wheel: true, curlvec: true, box: false },
+  show: { arrows: true, flow: true, sphere: true, wheel: false, curlvec: true, box: false },
   layer: 'all', color: 'mag', speed: 1, paused: false,
   q: Q.get('q') || (coarse ? '2' : '4k'),
   Fref: 1, Dref: 1, Cref: 1, wheelAngle: 0,
@@ -303,10 +303,11 @@ probe.add(curlMesh);
 const curlLbl = (() => { const d = document.createElement('div'); d.className = 'lbl'; d.style.color = '#d7b8ff'; d.textContent = '∇×F'; const o = new CSS2DObject(d); probe.add(o); return o; })();
 // 탐침 구가 무엇인지 화면 안에서 바로 알려 주는 이름표
 const sphereLbl = (() => { const d = document.createElement('div'); d.className = 'lbl tag'; const o = new CSS2DObject(d); sphereG.add(o); return o; })();
+const wheelLbl = (() => { const d = document.createElement('div'); d.className = 'lbl tag wheel'; const o = new CSS2DObject(d); probe.add(o); return o; })();
 const probeLbl = (() => { const d = document.createElement('div'); d.className = 'lbl big'; d.style.color = '#ffd98a'; d.textContent = 'p'; const o = new CSS2DObject(d); o.position.set(0, 0, 0.22); probe.add(o); return o; })();
 
 const tc = new TransformControls(camera, canvas);
-tc.attach(probe); tc.setSize(0.75);
+tc.attach(probe); tc.setSize(0.6);
 const tcHelper = tc.getHelper();
 const overlay = new THREE.Scene(); overlay.add(tcHelper);   // 옮기기 도구는 블룸 뒤에 따로 그린다 (축 보조선이 번지지 않게)
 tc.addEventListener('dragging-changed', (e) => { controls.enabled = !e.value; });
@@ -361,6 +362,9 @@ function updateProbe() {
   curlLbl.visible = curlMesh.visible;
   Object.assign(probeState, { F, div, curl, flux, fluxV: flux / V, omega, n, V });
   sphereLbl.position.set(0, 0, 1.18);
+  wheelLbl.visible = S.show.wheel;
+  wheelLbl.position.set(0, 0, -(R + 0.25));
+  wheelLbl.element.innerHTML = `<b>물레방아</b> · 축 n̂ 둘레로 도는 빠르기<br>ω = ½(∇×F)·n̂ = ${fmt(omega)} ${Math.abs(omega) < 5e-3 ? '(안 돎)' : omega > 0 ? '↺' : '↻'}`;
   sphereLbl.element.innerHTML = `<b>탐침 구</b> · 겉면으로 <span style="color:#ff9a6a">나가는 양</span> − <span style="color:#6fbfff">들어오는 양</span><br>÷ 부피 = ${fmt(flux / V)} ≈ ∇·F = ${fmt(div)}`;
   // 수치 표시
   const vec = (a) => `(${a.map((v) => fmt(v)).join(', ')})`;
@@ -419,11 +423,22 @@ $('layerSeg').addEventListener('click', (e) => { const b = e.target.closest('but
 $('colorSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.color = b.dataset.color; segSet('colorSeg', 'color', S.color); updateArrows(); });
 $('qualSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.q = b.dataset.q; segSet('qualSeg', 'q', S.q); resize(); });
 $('spd').addEventListener('input', (e) => { S.speed = +e.target.value; $('spdOut').textContent = S.speed.toFixed(1) + '×'; });
-$('toggles').addEventListener('change', (e) => { const k = e.target.dataset.show; if (k) { S.show[k] = e.target.checked; applyShow(); } });
+$('toggles').addEventListener('change', (e) => {
+  const k = e.target.dataset.show; if (!k) return;
+  S.show[k] = e.target.checked;
+  if (e.target.checked && k === 'sphere') S.show.wheel = false;   // 탐침 구와 물레방아는 같은 자리라 한 번에 하나만
+  if (e.target.checked && k === 'wheel') S.show.sphere = false;
+  applyShow();
+});
+// 탐침 도구: 구(발산) 또는 물레방아(회전) — 같은 점 p 에 놓이므로 하나씩 보여 준다
+function setTool(t) { S.show.sphere = t === 'sphere'; S.show.wheel = t === 'wheel'; applyShow(); }
+$('toolSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; setTool(b.dataset.tool); setMag(b.dataset.tool === 'wheel' ? 'loop' : 'cube'); });
 function applyShow() {
   arrows.visible = S.show.arrows; flow.visible = heads.visible = S.show.flow;
   sphereG.visible = fluxArrows.visible = S.show.sphere; wheel.visible = S.show.wheel;
   boxWire.visible = S.show.box; dirtyProbe = true;
+  segSet('toolSeg', 'tool', S.show.sphere ? 'sphere' : S.show.wheel ? 'wheel' : '');
+  document.body.classList.toggle('tool-wheel', !!S.show.wheel);
   $('toggles').querySelectorAll('input').forEach((i) => { i.checked = !!S.show[i.dataset.show]; });
 }
 function openSettings(on) { const s = $('settings'); s.hidden = on === undefined ? !s.hidden : !on; $('btnSet').setAttribute('aria-expanded', String(!s.hidden)); }
@@ -452,7 +467,7 @@ app.applyScene = (sc = {}, partial = false) => {
   if (sc.field && (sc.field !== S.key || sc.restart)) setField(sc.field);
   if (sc.layer) { S.layer = sc.layer; segSet('layerSeg', 'layer', S.layer); updateArrows(); respawnAll(); }
   if (sc.color) { S.color = sc.color; segSet('colorSeg', 'color', S.color); updateArrows(); }
-  if (sc.show) { for (const k in sc.show) S.show[k] = !!sc.show[k]; applyShow(); }
+  if (sc.show) { for (const k in sc.show) S.show[k] = !!sc.show[k]; if (S.show.sphere && S.show.wheel) S.show.sphere = false; applyShow(); }
   if (sc.probe) { S.probe.set(...sc.probe); syncProbeUI(); }
   if (sc.r != null) { S.r = sc.r; syncProbeUI(); }
   if (sc.axis) { S.axis = sc.axis; segSet('axisSeg', 'axis', S.axis); }

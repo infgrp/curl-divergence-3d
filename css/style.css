@@ -117,6 +117,9 @@ input[type=range] { width: 100%; accent-color: #b98cff; }
 /* 3D 화면 안 글자 */
 .lbl { font: 700 14px "JetBrains Mono", monospace; color: #cfd6ea; text-shadow: 0 0 6px #000; pointer-events: none; }
 .lbl.tag { font: 600 12px "IBM Plex Sans KR", sans-serif; color: #ffe2a8; background: rgba(10, 14, 30, .62); border: 1px solid rgba(255, 217, 138, .35); border-radius: 8px; padding: 3px 7px; text-align: center; white-space: nowrap; transform: translateY(-100%); }
+#toolSeg { margin-bottom: 5px; }
+#axisSeg { display: none; } body.tool-wheel #axisSeg { display: inline-flex; }
+.lbl.tag.wheel { color: #e2ccff; border-color: rgba(185, 140, 255, .45); transform: translateY(0); }
 .lbl.big { font: 700 15px "IBM Plex Sans KR", sans-serif; }
 
 /* 왜 그럴까 */
