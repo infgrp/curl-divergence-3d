@@ -120,6 +120,7 @@ input[type=range] { width: 100%; accent-color: #b98cff; }
 #toolSeg { margin-bottom: 5px; }
 #axisSeg { display: none; } body.tool-wheel #axisSeg { display: inline-flex; }
 .lbl.tag.wheel { color: #e2ccff; border-color: rgba(185, 140, 255, .45); transform: translateY(0); }
+.slider span span { display: inline; color: inherit; }
 .lbl.big { font: 700 15px "IBM Plex Sans KR", sans-serif; }
 
 /* 왜 그럴까 */

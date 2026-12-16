@@ -85,15 +85,15 @@
 
   <!-- 탐침 -->
   <section class="probe glass" id="probe" aria-label="탐침">
-    <div class="pr-head"><b>탐침</b><span class="hint">노란 점을 끌거나 슬라이더로 옮기세요</span></div>
+    <div class="pr-head"><b>탐침</b><span class="hint">구나 물레방아를 눌러 고른 뒤 끌거나 슬라이더로 옮기세요</span></div>
     <div class="pr-grid">
       <label class="slider"><span>x <b id="pxOut">1.5</b></span><input type="range" id="px" min="-2.6" max="2.6" step="0.05" value="1.5"></label>
       <label class="slider"><span>y <b id="pyOut">0</b></span><input type="range" id="py" min="-2.6" max="2.6" step="0.05" value="0"></label>
       <label class="slider"><span>z <b id="pzOut">0</b></span><input type="range" id="pz" min="-2.6" max="2.6" step="0.05" value="0"></label>
-      <label class="slider"><span>구 반지름 r <b id="prOut">0.60</b></span><input type="range" id="pr" min="0.05" max="1.5" step="0.01" value="0.6"></label>
+      <label class="slider"><span><span id="prName">구 반지름 r</span> <b id="prOut">0.60</b></span><input type="range" id="pr" min="0.05" max="1.5" step="0.01" value="0.6"></label>
     </div>
     <div class="seg small" id="toolSeg" role="group" aria-label="탐침 도구">
-      <span class="lab">탐침 도구</span>
+      <span class="lab">옮길 탐침</span>
       <button data-tool="sphere" title="겉면으로 나가는 양 − 들어오는 양을 부피로 나눈다 → 발산">◯ 구 · 발산 재기</button>
       <button data-tool="wheel" title="물에 띄운 물레방아가 도는 빠르기 → 회전">✣ 물레방아 · 회전 재기</button>
     </div>
@@ -103,7 +103,7 @@
       <button data-axis="x">x</button><button data-axis="y">y</button><button data-axis="z">z</button>
     </div>
     <div class="readout">
-      <div><span class="lab">F(p)</span><b id="rF">—</b></div>
+      <div><span class="lab">F</span><b id="rF">—</b></div>
       <div><span class="lab cD">∇·F</span><b id="rDiv">—</b></div>
       <div><span class="lab cD">Φ / V</span><b id="rFlux">—</b><em id="rFluxNote"></em></div>
       <div><span class="lab cC">∇×F</span><b id="rCurl">—</b></div>

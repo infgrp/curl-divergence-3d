@@ -19,11 +19,10 @@ export const SCENES = [
     at: [{ u: 0.22, set: { axis: 'x' } }, { u: 0.55, set: { axis: 'y' } }, { u: 0.8, set: { axis: 'curl' } }] },
   { field: 'shear', layer: 'mid', color: 'mag', show: { sphere: 0, wheel: 1, curlvec: 1 }, probe: [0.4, 0.6, 0], r: 0.6, axis: 'z', mag: 'loop', h: 0.6, theory: 'sec-curl', cam: { p: [0.6, -5.2, 6.2], t: [0.3, 0.4, 0] } },
   { field: 'vortex', layer: 'mid', color: 'mag', show: { sphere: 0, wheel: 1, curlvec: 1 }, probe: [1.6, 0, 0], r: 0.6, axis: 'z', mag: 'loop', h: 0.6, theory: 'sec-stokes', cam: { p: [1.5, -5.6, 6.4], t: [0.6, 0, 0] } },
-  { field: 'spiral', layer: 'all', color: 'mag', show: { sphere: 1, wheel: 0, curlvec: 1 }, probe: [1, 0, 0], r: 0.55, axis: 'curl', mag: 'cube', h: 0.5, theory: 'sec-curllim', cam: { p: [4.4, -6, 4.4], t: [0.8, 0, 0.3] },
-    at: [{ u: 0.42, set: { show: { sphere: 0, wheel: 1 }, mag: 'loop' } }] },
+  { field: 'spiral', layer: 'all', color: 'mag', show: { sphere: 1, wheel: 1, curlvec: 1 }, probe: [1.3, 0.2, 0], wprobe: [-1.1, -0.9, 0], r: 0.55, axis: 'curl', mag: 'cube', h: 0.5, theory: 'sec-curllim', cam: { p: [1.2, -7.6, 5.2], t: [0.1, -0.3, 0.2] },
+    at: [{ u: 0.45, set: { mag: 'loop' } }] },
   { field: 'tornado', layer: 'all', color: 'curl', show: { sphere: 0, wheel: 1, curlvec: 1 }, probe: [1, 0.6, -2], r: 0.55, axis: 'curl', mag: 'loop', h: 0.5, anim: { path: [[1, 0.6, -2.2], [1, 0.6, 2.2]], ms: 20000 }, theory: 'sec-id', cam: { p: [7, -7.5, 2.5], t: [0.6, 0.3, 0] } },
-  { field: 'spiral', layer: 'all', color: 'mag', show: { arrows: 1, flow: 1, sphere: 1, wheel: 0, curlvec: 1 }, probe: [1, 0, 0], r: 0.55, axis: 'curl', mag: 'cube', theory: 'sec-phys', cam: WIDE,
-    at: [{ u: 0.4, set: { show: { sphere: 0, wheel: 1 }, mag: 'loop' } }] },
+  { field: 'spiral', layer: 'all', color: 'mag', show: { arrows: 1, flow: 1, sphere: 1, wheel: 1, curlvec: 1 }, probe: [1.4, 0.3, 0], wprobe: [-1.2, -1, 0], r: 0.55, axis: 'curl', mag: 'cube', theory: 'sec-phys', cam: WIDE },
 ];
 
 // 프로그램 = { name, steps(자막), scenes, audio('step'|'why'), apply(sc, partial), enter(), exit() }

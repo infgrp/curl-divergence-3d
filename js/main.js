@@ -24,7 +24,8 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = {
   key: 'source', f: FIELDS.source, custom: null,
   probe: new THREE.Vector3(1.5, 0, 0), r: 0.6, axis: 'curl', h: 0.4, mag: 'cube',
-  show: { arrows: true, flow: true, sphere: true, wheel: false, curlvec: true, box: false },
+  wprobe: new THREE.Vector3(-1.4, -0.6, 0), wr: 0.6, tool: 'sphere',
+  show: { arrows: true, flow: true, sphere: true, wheel: true, curlvec: true, box: false },
   layer: 'all', color: 'mag', speed: 1, paused: false,
   q: Q.get('q') || (coarse ? '2' : '4k'),
   Fref: 1, Dref: 1, Cref: 1, wheelAngle: 0,
@@ -272,12 +273,13 @@ function writeFlow() {
   headGeo.attributes.position.needsUpdate = true; headGeo.attributes.color.needsUpdate = true;
 }
 
-// ───────── 탐침: 구, 플럭스 화살표, 물레방아, 회전 벡터 ─────────
-const probe = new THREE.Group(); scene.add(probe);
+// ───────── 탐침 두 개: 구(발산, 금색) · 물레방아(회전, 보라) — 따로 놓고 따로 옮긴다 ─────────
+const probe = new THREE.Group(); scene.add(probe);       // 구 탐침 (S.probe)
+const wprobe = new THREE.Group(); scene.add(wprobe);     // 물레방아 탐침 (S.wprobe)
 const handle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffc94d, emissive: 0x8a5a00, roughness: 0.3 }));
 probe.add(handle);
-const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.MeshPhysicalMaterial({ color: 0xffd98a, transparent: true, opacity: 0.11, roughness: 0.2, metalness: 0, depthWrite: false, side: THREE.DoubleSide }));
-const shellWire = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.SphereGeometry(1, 18, 10)), new THREE.LineBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.12 }));
+const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.MeshPhysicalMaterial({ color: 0xffd98a, transparent: true, opacity: 0.13, roughness: 0.2, metalness: 0, depthWrite: false, side: THREE.DoubleSide }));
+const shellWire = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.SphereGeometry(1, 18, 10)), new THREE.LineBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.16 }));
 const sphereG = new THREE.Group(); sphereG.add(shell, shellWire); probe.add(sphereG);
 const NF = 180, fibo = [];
 { const ga = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < NF; i++) { const y = 1 - (2 * (i + 0.5)) / NF, r = Math.sqrt(1 - y * y), t = ga * i; fibo.push(new THREE.Vector3(Math.cos(t) * r, Math.sin(t) * r, y)); } }
@@ -285,7 +287,7 @@ const fluxArrows = new THREE.InstancedMesh(arrowGeometry(0.05, 0.13, 0.35, 10), 
 fluxArrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fluxArrows.frustumCulled = false;
 scene.add(fluxArrows);
 
-const wheel = new THREE.Group(), spinner = new THREE.Group(); wheel.add(spinner); probe.add(wheel);
+const wheel = new THREE.Group(), spinner = new THREE.Group(); wheel.add(spinner); wprobe.add(wheel);
 {
   const bladeMat = new THREE.MeshStandardMaterial({ color: 0xb98cff, emissive: 0x3a1f66, roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide });
   const accMat = new THREE.MeshStandardMaterial({ color: 0xffe7a8, emissive: 0x6a4a10, roughness: 0.3 });
@@ -294,31 +296,44 @@ const wheel = new THREE.Group(), spinner = new THREE.Group(); wheel.add(spinner)
     b.position.set(0.42, 0, 0); const piv = new THREE.Group(); piv.rotation.y = (k * Math.PI) / 3; piv.add(b); spinner.add(piv);
   }
   // 날개 판(반지름 X × 축 Y × 두께 Z)은 축을 품고, piv 가 축(Y) 둘레로 60°씩 돌려 놓는다
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 20), accMat); spinner.add(hub);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 20), new THREE.MeshStandardMaterial({ color: 0xc9a2ff, emissive: 0x4a2a80, roughness: 0.3 })); spinner.add(hub);
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.9, 10), new THREE.MeshStandardMaterial({ color: 0xcfd6ea, roughness: 0.3 })); wheel.add(rod);
 }
 
 const curlMesh = new THREE.Mesh(arrowGeometry(0.05, 0.14, 0.28, 16), new THREE.MeshStandardMaterial({ color: 0xc9a2ff, emissive: 0x5a2fa0, roughness: 0.3 }));
-probe.add(curlMesh);
-const curlLbl = (() => { const d = document.createElement('div'); d.className = 'lbl'; d.style.color = '#d7b8ff'; d.textContent = '∇×F'; const o = new CSS2DObject(d); probe.add(o); return o; })();
-// 탐침 구가 무엇인지 화면 안에서 바로 알려 주는 이름표
-const sphereLbl = (() => { const d = document.createElement('div'); d.className = 'lbl tag'; const o = new CSS2DObject(d); sphereG.add(o); return o; })();
-const wheelLbl = (() => { const d = document.createElement('div'); d.className = 'lbl tag wheel'; const o = new CSS2DObject(d); probe.add(o); return o; })();
-const probeLbl = (() => { const d = document.createElement('div'); d.className = 'lbl big'; d.style.color = '#ffd98a'; d.textContent = 'p'; const o = new CSS2DObject(d); o.position.set(0, 0, 0.22); probe.add(o); return o; })();
+wprobe.add(curlMesh);
+const curlLbl = (() => { const d = document.createElement('div'); d.className = 'lbl'; d.style.color = '#d7b8ff'; d.textContent = '∇×F'; const o = new CSS2DObject(d); wprobe.add(o); return o; })();
+// 두 탐침이 무엇인지 화면 안에서 바로 알려 주는 이름표
+const sphereLbl = (() => { const d = document.createElement('div'); d.className = 'lbl tag'; const o = new CSS2DObject(d); probe.add(o); return o; })();
+const wheelLbl = (() => { const d = document.createElement('div'); d.className = 'lbl tag wheel'; const o = new CSS2DObject(d); wprobe.add(o); return o; })();
 
 const tc = new TransformControls(camera, canvas);
 tc.attach(probe); tc.setSize(0.6);
 const tcHelper = tc.getHelper();
 const overlay = new THREE.Scene(); overlay.add(tcHelper);   // 옮기기 도구는 블룸 뒤에 따로 그린다 (축 보조선이 번지지 않게)
-tc.addEventListener('dragging-changed', (e) => { controls.enabled = !e.value; });
+let tcDrag = false;
+tc.addEventListener('dragging-changed', (e) => { controls.enabled = !e.value; tcDrag = e.value; });
 tc.addEventListener('objectChange', () => {
-  probe.position.clampScalar(-2.6, 2.6);
-  S.probe.copy(probe.position); syncProbeUI(); dirtyProbe = true;
+  const o = tc.object; o.position.clampScalar(-2.6, 2.6);
+  (o === wprobe ? S.wprobe : S.probe).copy(o.position); syncProbeUI(); dirtyProbe = true;
 });
+// 3D 화면에서 구나 물레방아를 눌러 고른다
+{
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || tcDrag || whyMode || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects([probe, wprobe].filter((o) => o.visible), true).filter((h) => h.object.isMesh);
+    if (!hits.length) return;
+    let o = hits[0].object; while (o && o !== probe && o !== wprobe) o = o.parent;
+    if (o) setTool(o === wprobe ? 'wheel' : 'sphere');
+  });
+}
 
 let dirtyProbe = true;
 function wheelAxis() {
-  const p = [S.probe.x, S.probe.y, S.probe.z];
+  const p = [S.wprobe.x, S.wprobe.y, S.wprobe.z];
   if (S.axis === 'x') return new THREE.Vector3(1, 0, 0);
   if (S.axis === 'y') return new THREE.Vector3(0, 1, 0);
   if (S.axis === 'z') return new THREE.Vector3(0, 0, 1);
@@ -326,15 +341,16 @@ function wheelAxis() {
   return m > 1e-3 ? new THREE.Vector3(...c).divideScalar(m) : new THREE.Vector3(0, 0, 1);
 }
 const probeState = { F: [0, 0, 0], div: 0, curl: [0, 0, 0], flux: 0, omega: 0, n: new THREE.Vector3(0, 0, 1) };
+const rot = (w) => `${fmt(w)} ${Math.abs(w) < 5e-3 ? '(안 돎)' : w > 0 ? '↺' : '↻'}`;
 function updateProbe() {
-  probe.position.copy(S.probe);
-  const p = [S.probe.x, S.probe.y, S.probe.z], f = S.f;
-  const F = f.F(...p), div = divAt(f, p), curl = curlAt(f, p);
+  probe.position.copy(S.probe); wprobe.position.copy(S.wprobe);
+  const f = S.f, p = [S.probe.x, S.probe.y, S.probe.z], q = [S.wprobe.x, S.wprobe.y, S.wprobe.z];
+  const div = divAt(f, p), curl = curlAt(f, q);
   const r = S.r;
   sphereG.scale.setScalar(r);
-  // 플럭스 화살표
+  // 플럭스 화살표 (구 탐침)
   let refN = 0;
-  const vals = fibo.map((n) => { const q = [p[0] + r * n.x, p[1] + r * n.y, p[2] + r * n.z], v = f.F(...q), fn = v[0] * n.x + v[1] * n.y + v[2] * n.z; refN = Math.max(refN, Math.abs(fn)); return fn; });
+  const vals = fibo.map((n) => { const a = [p[0] + r * n.x, p[1] + r * n.y, p[2] + r * n.z], v = f.F(...a), fn = v[0] * n.x + v[1] * n.y + v[2] * n.z; refN = Math.max(refN, Math.abs(fn)); return fn; });
   const scale = Math.max(refN, S.Fref * 0.6);
   for (let i = 0; i < NF; i++) {
     const n = fibo[i], fn = vals[i], t = Math.abs(fn) / scale, len = Math.max(0.0001, r * 0.55 * Math.pow(t, 0.8) + (t > 0.02 ? 0.05 : 0));
@@ -344,10 +360,10 @@ function updateProbe() {
   }
   fluxArrows.instanceMatrix.needsUpdate = true; if (fluxArrows.instanceColor) fluxArrows.instanceColor.needsUpdate = true;
   const flux = sphereFlux(f.F, p, r, 900), V = (4 / 3) * Math.PI * r ** 3;
-  // 물레방아
+  // 물레방아 (물레방아 탐침)
   const n = wheelAxis();
   wheel.quaternion.setFromUnitVectors(UP, n);
-  const R = Math.max(0.32, Math.min(1.1, r));
+  const R = S.wr;
   wheel.scale.setScalar(R / 0.73);
   const omega = 0.5 * (curl[0] * n.x + curl[1] * n.y + curl[2] * n.z);
   // 회전 벡터 화살표
@@ -360,22 +376,32 @@ function updateProbe() {
     curlLbl.position.set(curl[0], curl[1], curl[2]).normalize().multiplyScalar(len + 0.18);
   }
   curlLbl.visible = curlMesh.visible;
-  Object.assign(probeState, { F, div, curl, flux, fluxV: flux / V, omega, n, V });
-  sphereLbl.position.set(0, 0, 1.18);
-  wheelLbl.visible = S.show.wheel;
-  wheelLbl.position.set(0, 0, -(R + 0.25));
-  wheelLbl.element.innerHTML = `<b>물레방아</b> · 축 n̂ 둘레로 도는 빠르기<br>ω = ½(∇×F)·n̂ = ${fmt(omega)} ${Math.abs(omega) < 5e-3 ? '(안 돎)' : omega > 0 ? '↺' : '↻'}`;
-  sphereLbl.element.innerHTML = `<b>탐침 구</b> · 겉면으로 <span style="color:#ff9a6a">나가는 양</span> − <span style="color:#6fbfff">들어오는 양</span><br>÷ 부피 = ${fmt(flux / V)} ≈ ∇·F = ${fmt(div)}`;
-  // 수치 표시
+  Object.assign(probeState, { F: f.F(...(S.tool === 'wheel' ? q : p)), div, curl, flux, fluxV: flux / V, omega, n, V });
+  sphereLbl.position.set(0, 0, r * 1.18 + 0.05);
+  sphereLbl.element.innerHTML = `<b>◯ 구</b> · 발산 재기<br><span style="color:#ff9a6a">나가는 양</span> − <span style="color:#6fbfff">들어오는 양</span> ÷ 부피 = ${fmt(flux / V)}`;
+  wheelLbl.position.set(0, 0, -(R + 0.3));
+  wheelLbl.element.innerHTML = `<b>✣ 물레방아</b> · 회전 재기<br>ω = ½(∇×F)·n̂ = ${rot(omega)}`;
+  // 수치 표시: 발산 줄은 구 자리, 회전 줄은 물레방아 자리
   const vec = (a) => `(${a.map((v) => fmt(v)).join(', ')})`;
-  $('rF').textContent = vec(F);
+  $('rF').textContent = vec(probeState.F);
   $('rDiv').textContent = fmt(div);
   $('rFlux').textContent = fmt(flux / V);
   $('rFluxNote').textContent = `Φ = ${fmt(flux, 3)}`;
   $('rCurl').textContent = vec(curl);
-  $('rOmega').textContent = `${fmt(omega)} ${Math.abs(omega) < 5e-3 ? '(안 돎)' : omega > 0 ? '↺' : '↻'}`;
-  theory.live(probeState, p);
+  $('rOmega').textContent = rot(omega);
+  const a = S.tool === 'wheel' ? q : p;
+  theory.live({ div: divAt(f, a), curl: curlAt(f, a) }, a);
   magDirty = true;
+}
+// 두 탐침이 겹치지 않게: 너무 가까우면 물레방아를 반대쪽으로 비켜 놓는다
+function keepApart() {
+  if (!(S.show.sphere && S.show.wheel)) return;
+  const need = S.r + S.wr + 0.35;
+  if (S.probe.distanceTo(S.wprobe) >= need) return;
+  const d = new THREE.Vector3(S.probe.x >= 0 ? -1 : 1, S.probe.y >= 0 ? -0.35 : 0.35, 0).normalize();
+  S.wprobe.copy(S.probe).addScaledVector(d, need + 0.2).clampScalar(-2.6, 2.6);
+  if (S.probe.distanceTo(S.wprobe) < need) S.wprobe.copy(S.probe).addScaledVector(d.negate(), need + 0.2).clampScalar(-2.6, 2.6);
+  syncProbeUI(); dirtyProbe = true;
 }
 
 // ───────── 벡터장 바꾸기 ─────────
@@ -408,17 +434,21 @@ function applyCustom() {
 $('cGo').onclick = applyCustom;
 
 // ───────── 화면 조작 UI ─────────
+const act = () => (S.tool === 'wheel' ? S.wprobe : S.probe);   // 슬라이더가 움직이는 탐침
 function syncProbeUI() {
-  for (const a of ['x', 'y', 'z']) { $('p' + a).value = S.probe[a]; $('p' + a + 'Out').textContent = fmt(S.probe[a]); }
-  $('pr').value = S.r; $('prOut').textContent = S.r.toFixed(2);
+  const P = act();
+  for (const a of ['x', 'y', 'z']) { $('p' + a).value = P[a]; $('p' + a + 'Out').textContent = fmt(P[a]); }
+  const rr = S.tool === 'wheel' ? S.wr : S.r;
+  $('pr').value = rr; $('prOut').textContent = rr.toFixed(2);
+  $('prName').textContent = S.tool === 'wheel' ? '물레방아 크기' : '구 반지름 r';
 }
-for (const a of ['x', 'y', 'z']) $('p' + a).addEventListener('input', (e) => { S.probe[a] = +e.target.value; $('p' + a + 'Out').textContent = fmt(S.probe[a]); dirtyProbe = true; });
-$('pr').addEventListener('input', (e) => { S.r = +e.target.value; $('prOut').textContent = S.r.toFixed(2); dirtyProbe = true; });
+for (const a of ['x', 'y', 'z']) $('p' + a).addEventListener('input', (e) => { act()[a] = +e.target.value; $('p' + a + 'Out').textContent = fmt(act()[a]); dirtyProbe = true; });
+$('pr').addEventListener('input', (e) => { if (S.tool === 'wheel') S.wr = Math.max(0.3, +e.target.value); else S.r = +e.target.value; syncProbeUI(); dirtyProbe = true; });
 $('mh').addEventListener('input', (e) => { S.h = +e.target.value; $('mhOut').textContent = S.h.toFixed(2); magDirty = true; });
 function segSet(id, attr, val) { [...$(id).querySelectorAll('button')].forEach((b) => b.classList.toggle('on', b.dataset[attr] === val)); }
 $('axisSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.axis = b.dataset.axis; segSet('axisSeg', 'axis', S.axis); dirtyProbe = true; });
 $('magSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; setMag(b.dataset.mag); });
-function setMag(m) { S.mag = m; segSet('magSeg', 'mag', m); magDirty = true; }
+function setMag(m) { S.mag = m; segSet('magSeg', 'mag', m); magDirty = true; }   // 상자는 구 자리, 고리는 물레방아 자리를 확대
 $('layerSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.layer = b.dataset.layer; segSet('layerSeg', 'layer', S.layer); updateArrows(); respawnAll(); });
 $('colorSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.color = b.dataset.color; segSet('colorSeg', 'color', S.color); updateArrows(); });
 $('qualSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.q = b.dataset.q; segSet('qualSeg', 'q', S.q); resize(); });
@@ -426,19 +456,26 @@ $('spd').addEventListener('input', (e) => { S.speed = +e.target.value; $('spdOut
 $('toggles').addEventListener('change', (e) => {
   const k = e.target.dataset.show; if (!k) return;
   S.show[k] = e.target.checked;
-  if (e.target.checked && k === 'sphere') S.show.wheel = false;   // 탐침 구와 물레방아는 같은 자리라 한 번에 하나만
-  if (e.target.checked && k === 'wheel') S.show.sphere = false;
   applyShow();
 });
-// 탐침 도구: 구(발산) 또는 물레방아(회전) — 같은 점 p 에 놓이므로 하나씩 보여 준다
-function setTool(t) { S.show.sphere = t === 'sphere'; S.show.wheel = t === 'wheel'; applyShow(); }
-$('toolSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; setTool(b.dataset.tool); setMag(b.dataset.tool === 'wheel' ? 'loop' : 'cube'); });
+// 고른 탐침: 옮기기 도구·슬라이더·확대경이 이 탐침을 따른다 (안 보이던 탐침이면 보이게)
+function setTool(t, mag = true) {
+  S.tool = t; if (t === 'wheel') S.show.wheel = true; else S.show.sphere = true;
+  tc.attach(t === 'wheel' ? wprobe : probe);
+  if (mag) setMag(t === 'wheel' ? 'loop' : 'cube');
+  applyShow(); syncProbeUI();
+}
+$('toolSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
 function applyShow() {
   arrows.visible = S.show.arrows; flow.visible = heads.visible = S.show.flow;
-  sphereG.visible = fluxArrows.visible = S.show.sphere; wheel.visible = S.show.wheel;
+  probe.visible = fluxArrows.visible = S.show.sphere && !whyMode; wprobe.visible = S.show.wheel && !whyMode;
+  if (S.tool === 'wheel' && !S.show.wheel && S.show.sphere) { S.tool = 'sphere'; tc.attach(probe); syncProbeUI(); }
+  if (S.tool === 'sphere' && !S.show.sphere && S.show.wheel) { S.tool = 'wheel'; tc.attach(wprobe); syncProbeUI(); }
+  tcHelper.visible = tc.enabled = !whyMode && (S.tool === 'wheel' ? S.show.wheel : S.show.sphere) && !S.tcOff;
   boxWire.visible = S.show.box; dirtyProbe = true;
-  segSet('toolSeg', 'tool', S.show.sphere ? 'sphere' : S.show.wheel ? 'wheel' : '');
-  document.body.classList.toggle('tool-wheel', !!S.show.wheel);
+  keepApart();
+  segSet('toolSeg', 'tool', S.tool);
+  document.body.classList.toggle('tool-wheel', S.tool === 'wheel');
   $('toggles').querySelectorAll('input').forEach((i) => { i.checked = !!S.show[i.dataset.show]; });
 }
 function openSettings(on) { const s = $('settings'); s.hidden = on === undefined ? !s.hidden : !on; $('btnSet').setAttribute('aria-expanded', String(!s.hidden)); }
@@ -452,7 +489,7 @@ addEventListener('keydown', (e) => {
   if (/^[0-9]$/.test(e.key) && !whyMode) { const i = (+e.key + 9) % 10; if (FIELD_ORDER[i] && FIELD_ORDER[i] !== 'custom') setField(FIELD_ORDER[i]); }
   else if (e.key === ' ') { S.paused = !S.paused; e.preventDefault(); }
   else if (e.key === 't' || e.key === 'T') $('btnTheory').click();
-  else if ((e.key === 'g' || e.key === 'G') && !whyMode) { tcHelper.visible = !tcHelper.visible; tc.enabled = tcHelper.visible; }
+  else if ((e.key === 'g' || e.key === 'G') && !whyMode) { S.tcOff = !S.tcOff; applyShow(); }
 });
 
 // ───────── 카메라 이동 (투어) ─────────
@@ -467,9 +504,11 @@ app.applyScene = (sc = {}, partial = false) => {
   if (sc.field && (sc.field !== S.key || sc.restart)) setField(sc.field);
   if (sc.layer) { S.layer = sc.layer; segSet('layerSeg', 'layer', S.layer); updateArrows(); respawnAll(); }
   if (sc.color) { S.color = sc.color; segSet('colorSeg', 'color', S.color); updateArrows(); }
-  if (sc.show) { for (const k in sc.show) S.show[k] = !!sc.show[k]; if (S.show.sphere && S.show.wheel) S.show.sphere = false; applyShow(); }
-  if (sc.probe) { S.probe.set(...sc.probe); syncProbeUI(); }
-  if (sc.r != null) { S.r = sc.r; syncProbeUI(); }
+  if (sc.show) { for (const k in sc.show) S.show[k] = !!sc.show[k]; }
+  if (sc.probe) { S.probe.set(...sc.probe); S.wprobe.set(...sc.probe); }   // 장면의 탐침 자리는 두 탐침 모두에 (둘 다 보이면 아래에서 비켜 놓음)
+  if (sc.wprobe) S.wprobe.set(...sc.wprobe);
+  if (sc.show || sc.probe || sc.wprobe) { const t = S.show.wheel && !S.show.sphere ? 'wheel' : S.show.sphere && !S.show.wheel ? 'sphere' : S.tool; setTool(t, false); }
+  if (sc.r != null) { S.r = sc.r; S.wr = Math.max(0.35, Math.min(1.1, sc.r)); syncProbeUI(); }
   if (sc.axis) { S.axis = sc.axis; segSet('axisSeg', 'axis', S.axis); }
   if (sc.mag) setMag(sc.mag);
   if (sc.h != null) { S.h = sc.h; $('mh').value = S.h; $('mhOut').textContent = S.h.toFixed(2); }
@@ -510,14 +549,14 @@ function showBoard(ids, hl) {
 }
 function enterWhy() {
   whyMode = true; document.body.classList.add('why'); why.g.visible = true;
-  arrows.visible = flow.visible = heads.visible = false; probe.visible = fluxArrows.visible = deco.visible = boxWire.visible = false;
+  arrows.visible = flow.visible = heads.visible = false; probe.visible = wprobe.visible = fluxArrows.visible = deco.visible = boxWire.visible = false;
   tcHelper.visible = false; tc.enabled = false;
   $('board').hidden = false; $('whyNav').hidden = false; $('fieldChips').hidden = true;
   viewShift();
 }
 function exitWhy() {
   whyMode = false; document.body.classList.remove('why'); why.g.visible = false;
-  probe.visible = deco.visible = true; tcHelper.visible = true; tc.enabled = true; applyShow();
+  deco.visible = true; applyShow();
   $('board').hidden = true; $('whyNav').hidden = true; $('fieldChips').hidden = false;
   flyTo([8.2, -9.6, 6.4], [0, 0, 0]); magDirty = true; viewShift();
 }
@@ -570,7 +609,7 @@ function frame(now) {
     const a = S.anim, u = Math.min(1, (now - a.s) / (a.ms || 6000)), e = 0.5 - 0.5 * Math.cos(Math.PI * u);
     if (a.r) { S.r = a.r[0] + (a.r[1] - a.r[0]) * e; syncProbeUI(); dirtyProbe = true; }
     if (a.h) { S.h = a.h[0] + (a.h[1] - a.h[0]) * e; $('mh').value = S.h; $('mhOut').textContent = S.h.toFixed(2); magDirty = true; }
-    if (a.path) { const p = a.path, k = e * (p.length - 1), i = Math.min(p.length - 2, Math.floor(k)), w = k - i; S.probe.set(...p[i].map((v, j) => v + (p[i + 1][j] - v) * w)); syncProbeUI(); dirtyProbe = true; }
+    if (a.path) { const p = a.path, k = e * (p.length - 1), i = Math.min(p.length - 2, Math.floor(k)), w = k - i; const pt = p[i].map((v, j) => v + (p[i + 1][j] - v) * w); S.probe.set(...pt); S.wprobe.set(...pt); keepApart(); syncProbeUI(); dirtyProbe = true; }
     if (u >= 1) S.anim = null;
   }
   controls.update();
@@ -585,7 +624,7 @@ function frame(now) {
   composer.render();
   if (tcHelper.visible) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(overlay, camera); renderer.autoClear = true; }
   labelR.render(scene, camera);
-  if (mag && !whyMode && magDirty && now - magT > 90) { magT = now; magDirty = false; mag.update({ f: S.f, p: [S.probe.x, S.probe.y, S.probe.z], h: S.h, mode: S.mag, n: probeState.n, div: probeState.div, curl: probeState.curl }); }
+  if (mag && !whyMode && magDirty && now - magT > 90) { magT = now; magDirty = false; const mp = S.mag === 'loop' ? S.wprobe : S.probe; mag.update({ f: S.f, p: [mp.x, mp.y, mp.z], h: S.h, mode: S.mag, n: probeState.n, div: probeState.div, curl: probeState.curl }); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
